@@ -110,7 +110,15 @@
     0xF70A: '่', 0xF70B: '้', 0xF70C: '๊', 0xF70D: '๋', 0xF70E: '์', 0xF70F: 'ญ', 0xF710: 'ั', 0xF711: 'ํ', 0xF712: '็', 0xF713: '่',
     0xF714: '้', 0xF715: '๊', 0xF716: '๋', 0xF717: '์', 0xF718: 'ุ', 0xF719: 'ู', 0xF71A: 'ฺ' };
   const normThai = s => String(s || '').replace(/[\uF700-\uF71A]/g, c => PUA_MAP[c.charCodeAt(0)] || '')
-    .replace(/\u0E4D\u0E32/g, '\u0E33').replace(/([\u0E48-\u0E4B])\u0E4D/g, '\u0E4D$1').replace(/\u0E4D([\u0E48-\u0E4B]?)\u0E32/g, '$1\u0E33').normalize('NFC');
+    .replace(/\u0E4D\u0E32/g, '\u0E33').replace(/([\u0E48-\u0E4B])\u0E4D/g, '\u0E4D$1').replace(/\u0E4D([\u0E48-\u0E4B]?)\u0E32/g, '$1\u0E33').normalize('NFC')
+    // ลบอักษรที่แสดงเป็นสี่เหลี่ยม: Private Use ที่เหลือ, ตัวแทนอักษรเสีย (�), อักษรควบคุม, อักษรความกว้างศูนย์
+    .replace(/[\uE000-\uF8FF\uFFFD\uFFFE\uFFFF]/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u2028-\u202E\u2060-\u2064\uFEFF]/g, '')
+    .replace(/[\uD800-\uDFFF]/g, '')
+    // สระบน/ล่าง/วรรณยุกต์ที่ลอยอยู่ (ไม่มีพยัญชนะนำหน้า) และวรรณยุกต์ซ้ำ
+    .replace(/(^|[^\u0E01-\u0E2F\u0E30-\u0E3A\u0E40-\u0E4E])[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]+/gm, '$1')
+    .replace(/([\u0E48-\u0E4B])[\u0E48-\u0E4B]+/g, '$1')
+    .replace(/([\u0E31\u0E34-\u0E37\u0E47])\1+/g, '$1');
   function idValid(d) {
     if (!/^\d{13}$/.test(d)) return false;
     let sum = 0; for (let i = 0; i < 12; i++) sum += +d[i] * (13 - i);
