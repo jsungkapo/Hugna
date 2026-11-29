@@ -129,7 +129,7 @@
     const file = new File([blob], filename, { type: blob.type });
     const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
     if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: filename }); return 'shared'; }
+      try { await navigator.share({ files: [file] }); return 'shared'; }
       catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
     }
     const url = URL.createObjectURL(blob);
