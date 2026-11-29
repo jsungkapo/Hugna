@@ -4,10 +4,55 @@
 (function () {
   'use strict';
   const TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  const isPdf = f => f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
+  const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('โหลดตัวอ่านไฟล์ไม่สำเร็จ ตรวจอินเทอร์เน็ต')); document.head.appendChild(s); });
+  let pdfP = null;
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!pdfP) pdfP = loadScript(PDFJS + 'pdf.min.js').then(() => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; return window.pdfjsLib; }).catch(e => { pdfP = null; throw e; });
+    return pdfP;
+  }
+  const fileToDataUrl = f => new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; fr.readAsDataURL(f); });
+
+  /** PDF: ดึงตัวหนังสือในไฟล์ (ถ้ามี) + วาดหน้าแรกเป็นรูป ไว้แสดงและเผื่อต้อง OCR */
+  async function preparePdf(file, max) {
+    if (file.size > 8e6) throw new Error('PDF ใหญ่เกิน 8 MB');
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({ data: await file.arrayBuffer(), cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS + 'standard_fonts/' }).promise;
+    const lines = [];
+    for (let n = 1; n <= Math.min(doc.numPages, 3); n++) {
+      const page = await doc.getPage(n), tc = await page.getTextContent();
+      const items = tc.items.filter(it => it.str && it.str.trim() !== '' || it.str === ' ')
+        .map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: Math.abs(it.transform[3]) || 10 }));
+      items.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+      let cur = null;
+      for (const it of items) {
+        if (!cur || Math.abs(cur.y - it.y) > Math.max(2, it.h * 0.4)) { cur = { y: it.y, parts: [it] }; lines.push(cur); }
+        else cur.parts.push(it);
+      }
+    }
+    const text = lines.map(l => { l.parts.sort((a, b) => a.x - b.x); let out = '', end = null;
+      for (const p of l.parts) { if (end !== null && p.x - end > p.h * 0.25 && !/\s$/.test(out)) out += ' '; out += p.s; end = p.x + p.w; }
+      return out.trim(); }).filter(Boolean).join('\n');
+    const page = await doc.getPage(1), vp0 = page.getViewport({ scale: 1 });
+    const scale = Math.min(3, (max || 2000) / Math.max(vp0.width, vp0.height)), vp = page.getViewport({ scale });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    return { dataUrl: cv.toDataURL('image/jpeg', 0.85), canvas: cv, isPdf: true, pdfText: text, pdfDataUrl: await fileToDataUrl(file), pdfName: file.name || 'เอกสาร.pdf', size: file.size, pages: doc.numPages };
+  }
+  /** ตัวหนังสือจาก PDF ใช้ได้ไหม (บางไฟล์ฟอนต์ไทยเพี้ยน อ่านไม่ออก → ต้อง OCR แทน) */
+  function pdfTextUsable(t) {
+    const solid = String(t || '').replace(/\s/g, ''); if (solid.length < 30) return false;
+    const good = (solid.match(/[ก-๙A-Za-z0-9.,:\/()\-]/g) || []).length;
+    return good / solid.length > 0.8;
+  }
 
   /** ย่อรูปให้ด้านยาวสุดไม่เกิน max และคืน data URL แบบ JPEG */
   function prepImage(file, max) {
     max = max || 2000;
+    if (isPdf(file)) return preparePdf(file, max);
     return new Promise((res, rej) => {
       const url = URL.createObjectURL(file), im = new Image();
       im.onload = () => {
@@ -42,6 +87,7 @@
   }
   /** อ่านข้อความ: ลอง Google ก่อน ถ้าไม่ได้ใช้ในเครื่อง */
   async function readText(img, onProgress) {
+    if (img.isPdf && pdfTextUsable(img.pdfText)) return { text: img.pdfText, engine: 'pdf' };
     const skip = API.LS.get('ocr_off_until', 0) > Date.now();
     if (!skip) {
       try {
@@ -59,6 +105,12 @@
   const TH_MONTHS = [['มกราคม', 'ม.ค'], ['กุมภาพันธ์', 'ก.พ'], ['มีนาคม', 'มี.ค'], ['เมษายน', 'เม.ย'], ['พฤษภาคม', 'พ.ค'], ['มิถุนายน', 'มิ.ย'],
     ['กรกฎาคม', 'ก.ค'], ['สิงหาคม', 'ส.ค'], ['กันยายน', 'ก.ย'], ['ตุลาคม', 'ต.ค'], ['พฤศจิกายน', 'พ.ย'], ['ธันวาคม', 'ธ.ค']];
   const thaiDigits = s => s.replace(/[๐-๙]/g, d => '๐๑๒๓๔๕๖๗๘๙'.indexOf(d));
+  // PDF บางไฟล์ใช้ตัวอักษรไทยแบบ "ตำแหน่งพิเศษ" (Private Use Area) และสระอำแยกเป็น ํ + า → แปลงกลับเป็นตัวปกติ
+  const PUA_MAP = { 0xF700: 'ฐ', 0xF701: 'ิ', 0xF702: 'ี', 0xF703: 'ึ', 0xF704: 'ื', 0xF705: '่', 0xF706: '้', 0xF707: '๊', 0xF708: '๋', 0xF709: '์',
+    0xF70A: '่', 0xF70B: '้', 0xF70C: '๊', 0xF70D: '๋', 0xF70E: '์', 0xF70F: 'ญ', 0xF710: 'ั', 0xF711: 'ํ', 0xF712: '็', 0xF713: '่',
+    0xF714: '้', 0xF715: '๊', 0xF716: '๋', 0xF717: '์', 0xF718: 'ุ', 0xF719: 'ู', 0xF71A: 'ฺ' };
+  const normThai = s => String(s || '').replace(/[\uF700-\uF71A]/g, c => PUA_MAP[c.charCodeAt(0)] || '')
+    .replace(/\u0E4D\u0E32/g, '\u0E33').replace(/([\u0E48-\u0E4B])\u0E4D/g, '\u0E4D$1').replace(/\u0E4D([\u0E48-\u0E4B]?)\u0E32/g, '$1\u0E33').normalize('NFC');
   function idValid(d) {
     if (!/^\d{13}$/.test(d)) return false;
     let sum = 0; for (let i = 0; i < 12; i++) sum += +d[i] * (13 - i);
@@ -85,7 +137,7 @@
   /** own = [{name, taxId}] ของบริษัทเราเอง เพื่อตัดออก */
   function parse(raw, own) {
     own = own || [];
-    const text = thaiDigits(String(raw || '')).replace(/\r/g, '');
+    const text = thaiDigits(normThai(raw)).replace(/\r/g, '');
     const lines = text.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 1);
     const ownIds = new Set(own.map(o => String(o.taxId || '')).filter(Boolean));
     const ownNames = own.map(o => String(o.name || '').replace(/\s/g, '')).filter(n => n.length > 4);
@@ -159,5 +211,11 @@
     };
   }
 
-  window.Scan = { prepImage, readText, parse, idValid };
+  /** ไฟล์สำหรับแนบ: PDF แนบไฟล์ต้นฉบับ, รูปแนบเป็น JPEG ที่ย่อแล้ว */
+  function attachItem(img, kind, baseName) {
+    if (img.isPdf) return { kind, name: img.pdfName, mime: 'application/pdf', dataUrl: img.pdfDataUrl, size: img.size };
+    return { kind, name: (baseName || 'เอกสาร') + '.jpg', mime: 'image/jpeg', dataUrl: img.dataUrl, size: Math.round(img.dataUrl.length * 0.75) };
+  }
+
+  window.Scan = { prepImage, readText, parse, idValid, attachItem, isPdf };
 })();

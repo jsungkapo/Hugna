@@ -782,12 +782,12 @@
     };
     dialog(`<h3 style="margin:0">ผลการสแกน</h3>
       <div class="scanimg"><img src="${img.dataUrl}" alt="รูปที่สแกน"></div>
-      <p class="hint">${engine === 'google' ? 'อ่านด้วย Google' : 'อ่านในเครื่อง (ความแม่นยำปานกลาง)'} · แตะเพื่อเลือก/ไม่เลือก · ตรวจข้อมูลก่อนใช้</p>
+      <p class="hint">${engine === 'pdf' ? 'อ่านตัวหนังสือจากไฟล์ PDF' + (img.pages > 1 ? ` (${img.pages} หน้า แสดงหน้าแรก)` : '') : engine === 'google' ? 'อ่านด้วย Google' : 'อ่านในเครื่อง (ความแม่นยำปานกลาง)'} · แตะเพื่อเลือก/ไม่เลือก · ตรวจข้อมูลก่อนใช้</p>
       <div class="stackgap" id="scFields"></div>
       <details${found.length ? '' : ' open'}><summary>ข้อความทั้งหมด (${r.lines.length} บรรทัด) — แตะบรรทัดเพื่อคัดลอก</summary>
         <div class="row" style="margin:6px 0"><button type="button" id="scCopyAll">คัดลอกทั้งหมด</button></div>
         <div class="lines" id="scLines">${r.lines.map(l => `<button type="button" data-copy="${esc(l)}">${esc(l)}</button>`).join('')}</div></details>
-      <label class="chk"><input type="checkbox" id="scAttach" checked> ${mode === 'payee' ? 'แนบรูปนี้ไว้กับรายชื่อ (เช่น รูปบัตรประชาชน)' : 'แนบรูปนี้เป็น invoice ของใบนี้'}</label>
+      <label class="chk"><input type="checkbox" id="scAttach" checked> ${mode === 'payee' ? `แนบ${img.isPdf ? 'ไฟล์ PDF' : 'รูป'}นี้ไว้กับรายชื่อ (เช่น รูปบัตรประชาชน)` : `แนบ${img.isPdf ? 'ไฟล์ PDF' : 'รูป'}นี้เป็น invoice ของใบนี้`}</label>
       <div class="row"><button type="button" class="ghost" data-close>ปิด</button><button type="button" class="pri" id="scUse">${mode === 'payee' ? 'สร้างรายชื่อจากข้อมูลนี้' : found.length ? 'ใส่ลงใบ' : 'แนบรูปลงใบ'}</button></div>`);
     if (F.amount.items[F.amount.sel] && F.amount.items[F.amount.sel].kind === 'total' && r.hasVat && !r.amounts.some(x => x.kind === 'base')) vatOff = true;
     draw();
@@ -807,7 +807,7 @@
       const existing = taxId && S.payees.find(p => p.taxId === taxId);
       const attach = $('#scAttach').checked;
       $('#dlg').onclick = null; closeDlg();
-      const scanned = kind => ({ kind, name: (kind === 'idcard' ? 'บัตรประชาชน' : kind === 'invoice' ? 'invoice' : 'เอกสาร') + ' (สแกน).jpg', mime: 'image/jpeg', dataUrl: img.dataUrl, size: Math.round(img.dataUrl.length * 0.75) });
+      const scanned = kind => Scan.attachItem(img, kind, (kind === 'idcard' ? 'บัตรประชาชน' : kind === 'invoice' ? 'invoice' : 'เอกสาร') + ' (สแกน)');
       if (mode === 'payee') {
         const ptype = existing ? existing.type : type, item = attach ? [scanned(ptype === 'p' ? 'idcard' : 'other')] : [];
         if (existing) { toast('มีรายชื่อนี้อยู่แล้ว'); return payeeForm(Object.assign(clone(existing), { _pending: item })); }

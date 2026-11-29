@@ -87,7 +87,7 @@ window.DocsModule = function (X) {
         <label>บริษัทที่เบิก (ผู้จ่ายเงิน)<select data-co>${S.companies.map(x => `<option value="${esc(x.id)}"${x.id === D2.companyId ? ' selected' : ''}>${esc(x.name)}</option>`).join('') || '<option value="">— ยังไม่มีบริษัท —</option>'}</select></label>
         <div class="g2">${inp('ผู้เบิก', 'data.requester')}${inp('แผนก / ตำแหน่ง', 'data.dept')}</div></fieldset>
         <fieldset><legend>รายการที่เบิก</legend>
-        <label class="btn scanbtn">📷 ถ่ายรูปใบเสร็จ → เพิ่มเป็นรายการ<input type="file" accept="image/*" id="exScan" hidden></label>
+        <label class="btn scanbtn">📷 ถ่ายรูป / เลือกไฟล์ใบเสร็จ (รูปหรือ PDF) → เพิ่มเป็นรายการ<input type="file" accept="image/*,application/pdf" id="exScan" hidden></label>
         <div id="dItems" class="stackgap"></div><button type="button" class="ghost" data-add>+ เพิ่มรายการ</button><div class="tot" id="dTot"></div></fieldset>
         <fieldset><legend>รับเงินโดย</legend>
         <div class="seg"><button type="button" data-pm="cash" class="${d.payMethod === 'cash' ? 'on' : ''}">เงินสด</button><button type="button" data-pm="transfer" class="${d.payMethod !== 'cash' ? 'on' : ''}">โอนเข้าบัญชี</button></div>
@@ -232,14 +232,14 @@ window.DocsModule = function (X) {
       <label>รายการ<input id="srDesc" value="${esc(vendor ? 'ค่าใช้จ่าย ' + vendor : '')}" placeholder="เช่น ค่าน้ำมัน"></label>
       <div class="g2"><label>จำนวนเงิน<input id="srAmt" inputmode="decimal" value="${tot.value ? tot.value.toFixed(2) : ''}"></label><label>วันที่<input type="date" id="srDate" value="${esc(p.dates[0] || todayISO())}"></label></div>
       ${p.amounts.length > 1 ? `<div class="chips">${p.amounts.slice(0, 6).map(a => `<button type="button" data-a="${a.value.toFixed(2)}">${money(a.value)}</button>`).join('')}</div>` : ''}
-      <label class="chk"><input type="checkbox" id="srAtt" checked> แนบรูปใบเสร็จนี้</label>
+      <label class="chk"><input type="checkbox" id="srAtt" checked> แนบ${img.isPdf ? 'ไฟล์ PDF' : 'รูป'}ใบเสร็จนี้</label>
       <div class="row"><button type="button" class="ghost" data-close>ยกเลิก</button><button type="button" class="pri" id="srOk">เพิ่มรายการ</button></div>`);
     $('#dlg').onclick = e => { const b = e.target.closest('[data-a]'); if (b) $('#srAmt').value = b.dataset.a; };
     $('#srOk').onclick = () => {
       const items = D2.data.items, empty = items.findIndex(it => !num(it.amount) && !it.desc);
       const it = { id: uid(), date: $('#srDate').value || todayISO(), desc: $('#srDesc').value, ref: '', amount: $('#srAmt').value };
       if (empty >= 0) items[empty] = it; else items.push(it);
-      if ($('#srAtt').checked) addFile({ kind: 'receipt', name: 'ใบเสร็จ ' + (it.desc || '') + '.jpg', mime: 'image/jpeg', dataUrl: img.dataUrl, size: Math.round(img.dataUrl.length * 0.75) });
+      if ($('#srAtt').checked) addFile(Scan.attachItem(img, 'receipt', 'ใบเสร็จ ' + (it.desc || '')));
       closeDlg(); renderItems(); preview(); toast('เพิ่มรายการแล้ว ตรวจยอดอีกครั้ง');
     };
   }

@@ -66,7 +66,7 @@ Apps Script Web App  …/exec
 | `js/config.js` | `VERSION`, `API_URL` (URL /exec), `REPO` |
 | `js/api.js` | เรียก backend, เก็บ token/แคชใน localStorage (`hugna_*`) |
 | `js/cert.js` | สร้าง HTML ใบ 50 ทวิ, จำนวนเงินเป็นตัวอักษรไทย, ส่งออก PDF/PNG (html2canvas 1.4.1 + jsPDF 2.5.1 โหลดจาก cdnjs ตอนกดส่งออก) |
-| `js/scan.js` | OCR: ย่อรูป → backend `ocr` (Google Drive OCR) → ถ้าไม่ได้ใช้ Tesseract.js 5.1.1 (tha+eng จาก jsdelivr/tessdata) ในเครื่อง; `parse()` แยกข้อมูล |
+| `js/scan.js` | รับรูปหรือ PDF — PDF ใช้ pdf.js 3.11.174 (UMD จาก cdnjs): ดึงตัวหนังสือในไฟล์ (≤3 หน้า) ถ้าอ่านได้ใช้เลย (engine 'pdf'), ไม่งั้นวาดหน้า 1 เป็นรูปแล้ว OCR; แปลงอักษรไทย PUA (U+F700–F71A) และ ํา→ำ ก่อนแยกข้อมูล; `attachItem()` แนบ PDF ต้นฉบับ / OCR: ย่อรูป → backend `ocr` (Google Drive OCR) → ถ้าไม่ได้ใช้ Tesseract.js 5.1.1 (tha+eng จาก jsdelivr/tessdata) ในเครื่อง; `parse()` แยกข้อมูล |
 | `js/docs.js` | เอกสารอื่น: ฟอร์ม, กระดาษ A4 (`.dsheet`), เมนูเลือกเอกสาร — app.js เรียก `DocsModule(ctx)` ก่อน boot() |
 | `js/app.js` | UI ทั้งหมด: routing ด้วย hash `#list #edit #payees #companies #settings` |
 | `sw.js` | service worker: หน้าเว็บ network-first, ไฟล์ที่มี ?v= cache-first, ไม่แคช API |
@@ -132,6 +132,7 @@ Apps Script Web App  …/exec
 - `bootstrap` ส่งเอกสารทั้งหมด — ถ้าเกินหลายพันใบ ควรทำแบ่งหน้า/กรองตามปีฝั่ง backend
 
 ## สถานะล่าสุด
+- v1.7.1 (2026-11-29): สแกนจากไฟล์ PDF ได้ (หน้าออกใบ 50 ทวิ, รายชื่อ, ใบเบิก) — ทดสอบด้วย pdfjs-dist ในเครื่องกับ PDF ไทยที่มีตัวหนังสือและ PDF ภาพสแกน
 - v1.7.0 (2026-11-27): บริษัทผู้หักมีเบอร์ติดต่อและบัญชีธนาคาร (ธนาคาร/เลขที่/ชื่อบัญชี) แสดงบนเอกสาร
 - v1.6.6 (2026-11-27): ทุกเอกสาร (ใบเบิก/บิล/มอบอำนาจ) ซิงก์บริษัทกับเมนูด้านบน — `DM.setCompany()`:
   เปลี่ยนเมนูด้านบน → เอกสารที่ยังไม่บันทึกเปลี่ยนบริษัท (บิล: ผู้ออกถ้าเป็นบริษัท, มอบอำนาจ: ผู้มอบถ้าเป็นบริษัท + "เขียนที่");
