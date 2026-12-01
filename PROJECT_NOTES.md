@@ -129,9 +129,11 @@ Apps Script Web App  …/exec
 - Apps Script web app รับ POST แบบ `text/plain` เท่านั้น (กัน CORS preflight) — อย่าเปลี่ยน Content-Type
 - ห้ามใส่ความลับใน repo (repo เป็น public) — ข้อมูลจริงอยู่ในชีต/ไดรฟ์
 - รูปลายเซ็น/ตรายางย่อเหลือ ≤ ~150KB ฝั่งหน้าเว็บก่อนส่ง และแคชใน localStorage ตาม fileId
+- ห้ามใช้ `object-fit` กับรูปที่ต้องออกใน PDF — html2canvas 1.4.1 ไม่รองรับ รูปจะถูกยืดเต็มกล่อง ให้ใช้ max-width/max-height + width/height:auto แทน
 - `bootstrap` ส่งเอกสารทั้งหมด — ถ้าเกินหลายพันใบ ควรทำแบ่งหน้า/กรองตามปีฝั่ง backend
 
 ## สถานะล่าสุด
+- v1.7.4 (2026-12-01): ตรายางไม่ถูกบีบตอนส่งออก PDF — CSS ของ `.s-sigarea .stamp` และ `.dsheet ... img.stamp` ใช้ width/height:auto + max-width/max-height แทนกล่องจัตุรัส + object-fit (html2canvas ไม่รองรับ object-fit) — ทดสอบการจัดวางใน Chrome headless แล้ว; ยังไม่ได้ทดสอบ html2canvas จริง
 - v1.7.3 (2026-11-29): แชร์ไฟล์จากมือถือส่งเฉพาะไฟล์ ไม่มีข้อความชื่อไฟล์แนบไปด้วย (เอา title ออกจาก navigator.share)
 - v1.7.2 (2026-11-29): ลบอักษรสี่เหลี่ยม/สระลอยออกจากผลสแกน
 - v1.7.1 (2026-11-29): สแกนจากไฟล์ PDF ได้ (หน้าออกใบ 50 ทวิ, รายชื่อ, ใบเบิก) — ทดสอบด้วย pdfjs-dist ในเครื่องกับ PDF ไทยที่มีตัวหนังสือและ PDF ภาพสแกน
