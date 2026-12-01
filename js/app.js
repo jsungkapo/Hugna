@@ -9,7 +9,7 @@
   const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const thisBook = () => String(new Date().getFullYear() + 543);
 
-  const S = { user: null, companies: [], certs: [], docs: [], lType: '', payees: [], tags: [], files: [], fileCache: {}, pFilter: null, lTag: '', coId: '', imgs: {}, users: [], started: false, copies: 'both', mode: 'form' };
+  const S = { user: null, companies: [], certs: [], docs: [], lType: '', payees: [], tags: [], files: [], fileCache: {}, pFilter: null, lTag: '', coId: '', imgs: {}, users: [], started: false, copies: 'all', mode: 'form' };
   let D = null, CD = null;
   const isAdmin = () => S.user && S.user.role === 'admin';
   const co = id => S.companies.find(c => c.id === id);
@@ -339,7 +339,7 @@
     toast('บันทึกแล้ว เลขที่ ' + rec.book + '/' + rec.no + (pend.length ? (failed ? ` · แนบไฟล์ไม่สำเร็จ ${failed} ไฟล์ กดบันทึกอีกครั้ง` : ` · แนบ ${pend.length} ไฟล์แล้ว`) : ''));
   });
   function fname(ext) { return `WHT-50tawi-${String(D.book).replace(/[^\w-]/g, '')}-${String(D.no || 'draft').replace(/[^\w-]/g, '')}.${ext}`; }
-  const copiesList = () => S.copies === '1' ? [1] : S.copies === '2' ? [2] : [1, 2];
+  const copiesList = () => ({ '1': [1], '2': [2], '3': [3], '4': [4], '12': [1, 2], '34': [3, 4] })[S.copies] || [1, 2, 3, 4];
   async function ensureImgs() {
     const c = co(D.companyId); if (!c) return;
     for (const id of [D.useSig !== false && c.sigFileId, D.useStamp !== false && c.stampFileId]) {

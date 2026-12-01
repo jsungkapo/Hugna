@@ -48,7 +48,14 @@
   }
   const cb = on => `<i class="s-cb">${on ? '<b></b>' : ''}</i>`;
 
-  /** d = ใบ, c = ข้อมูลบริษัท, im = {sig, stamp} data URL, copy = 1|2 */
+  // หัวกระดาษแต่ละฉบับ (ผู้ใช้กำหนด v1.10.0): 1–2 ผู้ถูกหัก, 3–4 ผู้หัก
+  const COPY_LABEL = {
+    1: 'ฉบับที่ 1 (สำหรับผู้ถูกหักภาษี ณ ที่จ่าย ใช้แนบพร้อมกับแบบแสดงรายการภาษี)',
+    2: 'ฉบับที่ 2 (สำหรับผู้ถูกหักภาษี ณ ที่จ่าย ใช้แนบพร้อมกับแบบแสดงรายการภาษี)',
+    3: 'ฉบับที่ 3 (สำหรับผู้หักภาษี ณ ที่จ่าย ใช้แนบพร้อมกับแบบแสดงรายการภาษี)',
+    4: 'ฉบับที่ 4 (สำหรับผู้หักภาษี ณ ที่จ่าย ใช้แนบพร้อมกับแบบแสดงรายการภาษี)'
+  };
+  /** d = ใบ, c = ข้อมูลบริษัท, im = {sig, stamp} data URL, copy = 1–4 */
   function sheetHTML(d, c, im, copy) {
     c = c || {}; im = im || {};
     const items = (d.items || []).filter(it => amt(it) > 0);
@@ -63,7 +70,7 @@
     const f = d.funds || {};
     const pBranch = d.payeeBranch || (d.payeeType === 'p' ? '-' : 'สำนักงานใหญ่');
     return `<div class="sheet">
-  <div class="s-copy">${copy === 2 ? 'ฉบับที่ 2 (สำหรับผู้ถูกหักภาษี ณ ที่จ่าย เก็บไว้เป็นหลักฐาน)' : 'ฉบับที่ 1 (สำหรับผู้ถูกหักภาษี ณ ที่จ่าย ใช้แนบพร้อมกับแบบแสดงรายการภาษี)'}</div>
+  <div class="s-copy">${esc(COPY_LABEL[copy] || COPY_LABEL[1])}</div>
   <div class="s-head"><div></div><div class="s-title"><b>หนังสือรับรองการหักภาษี ณ ที่จ่าย</b><span>ตามมาตรา 50 ทวิ แห่งประมวลรัษฎากร</span></div><div class="s-no">เล่มที่ <u class="blue">${esc(d.book)}</u><br>เลขที่ <u class="blue">${esc(d.no || '')}</u></div></div>
   <div class="s-box"><div class="s-lbl">ผู้มีหน้าที่หักภาษี ณ ที่จ่าย :</div>
    <div class="s-row"><span>ชื่อ</span><u class="grow blue">${esc(c.name)}</u><span>เลขประจำตัวผู้เสียภาษีอากร</span>${tin(c.taxId)}</div>
