@@ -15,6 +15,7 @@ h1{font-size:24px;line-height:1.2;margin:0}h2{font-size:19px;margin:0 0 10px}h3{
 code{background:var(--tint);padding:1px 5px;border-radius:5px;font-size:.9em}
 .mute{color:var(--mute)}.hint{font-size:13px;color:var(--mute);margin:0}.err{color:var(--danger);font-size:14px;margin:0}
 .note{background:var(--tint);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--accent);font-weight:500;margin-bottom:12px}
+.copybtn{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;margin:0 0 12px}.copybtn .ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 
 /* --- controls --- */
 label{display:grid;gap:4px;font-size:14px;color:var(--mute)}

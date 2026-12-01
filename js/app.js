@@ -231,6 +231,7 @@
     tag.hidden = !D.id;
     tag.textContent = D.id ? `กำลังแก้ไขใบเลขที่ ${D.book}/${D.no}` + (canEdit(D) ? '' : ' (ดูอย่างเดียว — ใบนี้ออกโดยผู้อื่น)') : '';
     $('#save').disabled = !canEdit(D);
+    $('#dupBtn').hidden = !D.id;
     $('#noco').hidden = !!S.companies.length;
     const c = co(D.companyId);
     const miss = c ? [!c.sigFileId && 'ลายเซ็น', !c.stampFileId && 'ตรายาง'].filter(Boolean) : [];
@@ -353,7 +354,7 @@
   $('#more').onclick = () => {
     dialog(`<h3 style="margin:0">${D.id ? 'ใบเลขที่ ' + esc(D.book) + '/' + esc(D.no) : 'ใบที่ยังไม่บันทึก'}</h3><div class="stackgap">
       <button type="button" id="dNew">เริ่มใบใหม่ (ล้างฟอร์ม)</button>
-      ${D.payeeName ? '<button type="button" id="dDup">ทำซ้ำเป็นใบใหม่ (ผู้ถูกหักเดิม)</button>' : ''}
+      ${D.payeeName ? '<button type="button" id="dDup">คัดลอกเป็นใบใหม่ (ใช้ข้อมูลใบนี้)</button>' : ''}
       ${D.id && canEdit(D) ? '<button type="button" class="danger" id="dDel">ลบใบนี้</button>' : ''}
       <button type="button" class="ghost" data-close>ปิด</button></div>`);
     $('#dNew').onclick = () => { closeDlg(); D = blank(); fillForm(); window.scrollTo({ top: 0 }); };
@@ -364,11 +365,15 @@
       catch (e) { toast(e.message); }
     };
   };
+  $('#dupBtn').onclick = () => duplicate();
+  // คัดลอกใบเดิมเป็นใบใหม่: ใช้ข้อมูลทั้งหมด (ผู้ถูกหัก รายการ ยอดเงิน อัตรา กองทุน ผู้จ่าย) — ได้เลขที่ใหม่ วันที่วันนี้ ไม่มีไฟล์แนบ
   function duplicate() {
     const src = D; D = blank();
-    Object.assign(D, { payeeId: src.payeeId || null, payeeType: src.payeeType, payeeName: src.payeeName, payeeTaxId: src.payeeTaxId, payeeBranch: src.payeeBranch, payeeAddress: src.payeeAddress, form: src.form, payer: src.payer, payerOther: src.payerOther });
-    D.items = src.items.map(it => Object.assign({}, it, { id: uid(), amount: '', date: todayISO() }));
-    fillForm(); toast('คัดลอกข้อมูลแล้ว ใส่ยอดเงินใหม่ได้เลย');
+    Object.assign(D, { companyId: src.companyId || S.coId, payeeId: src.payeeId || null, payeeType: src.payeeType, payeeName: src.payeeName, payeeTaxId: src.payeeTaxId, payeeBranch: src.payeeBranch, payeeAddress: src.payeeAddress,
+      form: src.form, payer: src.payer, payerOther: src.payerOther, funds: clone(src.funds || { gpf: '', sso: '', pvd: '' }), useSig: src.useSig !== false, useStamp: src.useStamp !== false });
+    D.items = (src.items || []).map(it => Object.assign({}, it, { id: uid(), date: todayISO() }));
+    fillForm(); go('edit'); window.scrollTo({ top: 0 });
+    toast('คัดลอกแล้ว เป็นใบใหม่ (ยังไม่บันทึก) — แก้ได้แล้วกดบันทึก');
   }
 
   /* ================= companies (admin) ================= */

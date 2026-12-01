@@ -9,7 +9,7 @@
  * --------------------------------------------------------------
  */
 var HUGNA_BACKEND = true;
-var VERSION = '1.7.4';
+var VERSION = '1.8.0';
 
 var SESSION_DAYS = 30;
 var HASH_ROUNDS = 300;

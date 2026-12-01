@@ -79,6 +79,7 @@ window.DocsModule = function (X) {
       if (d.grantorRef && d.grantorRef.startsWith('c:')) d.grantorSnap = snapOf(d.grantorRef) || d.grantorSnap;
     }
     let h = `<div class="dochead"><img class="dicon" src="${TYPES[D2.type].icon}" alt=""><span class="dtype">${esc(label(D2))}</span>${statusBadge(D2)}${D2.id ? `<span class="hint">${esc(D2.no)}</span>` : ''}</div>`;
+    if (D2.id) h += `<button type="button" class="btn copybtn" data-dup><svg viewBox="0 0 24 24" class="ico"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg> คัดลอกเป็นใบใหม่ (ใช้ข้อมูลใบนี้)</button>`;
     if (ro) h += `<div class="note">${D2.type === 'expense' && D2.createdBy === S.user.id ? 'ใบเบิกนี้อนุมัติแล้ว แก้ไขไม่ได้' : 'ดูอย่างเดียว — เอกสารนี้ออกโดยผู้อื่น'}</div>`;
     if (D2.type === 'expense') {
       if (D2.id && isAdmin()) h += `<div class="stbar"><span>สถานะ:</span>${['approved', 'paid', 'rejected', 'pending'].filter(s => s !== D2.status).map(s => `<button type="button" data-st="${s}" class="${s === 'rejected' ? 'ghost danger' : s === 'pending' ? 'ghost' : 'pri'}">${{ approved: '✓ อนุมัติ', paid: '💸 จ่ายแล้ว', rejected: 'ไม่อนุมัติ', pending: 'กลับเป็นรออนุมัติ' }[s]}</button>`).join('')}</div>`;
@@ -185,6 +186,7 @@ window.DocsModule = function (X) {
     });
     f.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.dup !== undefined) { duplicate(); return; }
       const d = D2.data;
       if (b.dataset.add !== undefined) { d.items.push(D2.type === 'expense' ? { id: uid(), date: todayISO(), desc: '', ref: '', amount: '' } : { id: uid(), desc: '', qty: 1, unit: '', price: '' }); renderItems(); preview(); }
       else if (b.dataset.del) { d.items.splice(+b.dataset.del, 1); renderItems(); preview(); }
@@ -281,19 +283,25 @@ window.DocsModule = function (X) {
       saveCache(); render(); onChange(); toast('เปลี่ยนสถานะเป็น ' + STATUS[st][0]);
     } catch (e) { toast(e.message); }
   }
+  // คัดลอกเป็นใบใหม่: ใช้ข้อมูลทั้งหมดรวมยอดเงิน — ได้เลขที่ใหม่ วันที่วันนี้ สถานะเริ่มต้น ไม่มีไฟล์แนบ
+  function duplicate() {
+    const src = D2; D2 = blank(src.type); D2.subtype = src.subtype; D2.companyId = src.companyId || D2.companyId; D2.data = clone(src.data);
+    ['approvedBy', 'approvedAt', 'paidAt', 'paidBy', 'rejectNote', 'requesterId'].forEach(k => delete D2.data[k]);
+    if (Array.isArray(D2.data.items)) D2.data.items = D2.data.items.map(it => Object.assign({}, it, { id: uid() }, 'date' in it ? { date: todayISO() } : {}));
+    if ('dueDate' in D2.data) D2.data.dueDate = '';  // วันครบกำหนดของใบเก่าผ่านไปแล้ว
+    if (D2.type === 'expense' && src.createdBy && src.createdBy !== S.user.id)  // คัดลอกใบของคนอื่น → ผู้เบิกเป็นเรา
+      Object.assign(D2.data, { requester: S.user.name, dept: '', bank: '', accountNo: '', accountName: S.user.name });
+    render(); go('doc'); window.scrollTo({ top: 0 });
+    toast('คัดลอกแล้ว เป็นใบใหม่ (ยังไม่บันทึก) — แก้ได้แล้วกดบันทึก');
+  }
   function more() {
     dialog(`<h3 style="margin:0">${D2.id ? esc(label(D2)) + ' ' + esc(D2.no) : esc(label(D2)) + ' (ยังไม่บันทึก)'}</h3><div class="stackgap">
       <button type="button" id="mNew">เริ่ม${esc(TYPES[D2.type].label)}ใบใหม่</button>
-      ${D2.id ? '<button type="button" id="mDup">ทำซ้ำเป็นใบใหม่</button>' : ''}
+      ${D2.id ? '<button type="button" id="mDup">คัดลอกเป็นใบใหม่ (ใช้ข้อมูลใบนี้)</button>' : ''}
       ${D2.id && canEdit(D2) ? '<button type="button" class="danger" id="mDel">ลบเอกสารนี้</button>' : ''}
       <button type="button" class="ghost" data-close>ปิด</button></div>`);
     $('#mNew').onclick = () => { closeDlg(); D2 = blank(D2.type); render(); };
-    const dup = $('#mDup'); if (dup) dup.onclick = () => {
-      closeDlg(); const src = D2; D2 = blank(src.type); D2.subtype = src.subtype; D2.data = clone(src.data);
-      ['approvedBy', 'approvedAt', 'paidAt', 'paidBy', 'rejectNote', 'requesterId'].forEach(k => delete D2.data[k]);
-      if (D2.type === 'expense') { D2.data.requester = S.user.name; D2.data.items = D2.data.items.map(it => Object.assign({}, it, { id: uid(), amount: '', date: todayISO(), ref: '' })); }
-      render(); toast('คัดลอกแล้ว แก้ไขแล้วกดบันทึก');
-    };
+    const dup = $('#mDup'); if (dup) dup.onclick = () => { closeDlg(); duplicate(); };
     const del = $('#mDel'); if (del) del.onclick = async () => {
       closeDlg(); if (!await ask(`ลบ${label(D2)} ${D2.no} ?`, 'ลบ')) return;
       try { await API.call('deleteDoc', { id: D2.id }); S.docs = S.docs.filter(x => x.id !== D2.id); saveCache(); onChange(); toast('ลบแล้ว'); go('list'); }
