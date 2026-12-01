@@ -69,7 +69,8 @@ window.DocsModule = function (X) {
     return head + String(m + 1).padStart(3, '0');
   }
   function headFields() {
-    return `<div class="g2"><label>เลขที่<input data-p="no" value="${esc(D2.no)}" placeholder="อัตโนมัติ (${esc(nextNoHint())})"></label><label>วันที่<input type="date" data-p="docDate" value="${esc(D2.docDate)}"></label></div>`;
+    return `<div class="g2"><label>เลขที่<input data-p="no" value="${esc(D2.no)}" placeholder="อัตโนมัติ (${esc(nextNoHint())})"></label><label>วันที่<input type="date" data-p="docDate" value="${esc(D2.docDate)}"></label></div>
+      <label>หมายเหตุ (เป็นค่าอะไร — แสดงในหน้ารายการเอกสาร ไม่พิมพ์ลงเอกสาร)<input data-p="data.memo" maxlength="300" value="${esc(D2.data.memo || '')}" placeholder="เช่น ค่าเดินทางไปพบลูกค้า"></label>`;
   }
   function render() {
     if (!D2) return;
@@ -156,8 +157,8 @@ window.DocsModule = function (X) {
   }
   function actions() {
     const ro = !canEdit(D2);
-    $('#dActs').innerHTML = `<button type="button" class="pri" id="dSave"${ro ? ' disabled' : ''}>บันทึก</button><button type="button" id="dPdf">PDF</button><button type="button" class="ghost" id="dMore">อื่น ๆ</button>`;
-    $('#dSave').onclick = save; $('#dPdf').onclick = pdf; $('#dMore').onclick = more;
+    $('#dActs').innerHTML = `<button type="button" class="pri" id="dSave"${ro ? ' disabled' : ''}>บันทึก</button><button type="button" id="dPdf">PDF</button><button type="button" class="ghost" id="dPrt">พิมพ์</button><button type="button" class="ghost" id="dMore">อื่น ๆ</button>`;
+    $('#dSave').onclick = save; $('#dPdf').onclick = pdf; $('#dPrt').onclick = prt; $('#dMore').onclick = more;
   }
 
   /* ---------- events ---------- */
@@ -382,6 +383,13 @@ window.DocsModule = function (X) {
   new ResizeObserver(fit).observe(pv);
   let t = 0;
   function preview() { clearTimeout(t); t = setTimeout(() => { if (!D2) return; sh.innerHTML = sheetHTML(D2); fit(); }, 80); }
+  async function prt() { await busy($('#dPrt'), 'กำลังเตรียม…', async () => { await C.printPages([sheetHTML(D2)]); }); }
+  // เป็นค่าอะไร (แสดงในหน้ารายการ): รายละเอียดรายการ หรือเรื่องที่มอบอำนาจ
+  function what(d) {
+    const x = d && d.data || {};
+    if (d.type === 'poa') return String(x.matter || '').trim();
+    return [...new Set((Array.isArray(x.items) ? x.items : []).map(it => String(it.desc || '').trim()).filter(Boolean))].join(' · ');
+  }
   async function pdf() {
     await busy($('#dPdf'), 'กำลังสร้าง…', async () => {
       const blob = await C.toPDF([sheetHTML(D2)]);
@@ -405,5 +413,5 @@ window.DocsModule = function (X) {
   }
 
   wire();
-  return { TYPES, SUB, STATUS, label, statusBadge, newDoc, open, chooser, fit, setCompany, preview: () => D2 && preview(), render: () => D2 && render(), current: () => D2 };
+  return { TYPES, SUB, STATUS, label, statusBadge, what, newDoc, open, chooser, fit, setCompany, preview: () => D2 && preview(), render: () => D2 && render(), current: () => D2 };
 };

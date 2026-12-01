@@ -122,6 +122,21 @@
     canvases.forEach((c, i) => { if (i) pdf.addPage(); pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, Math.min(297, 210 * c.height / c.width)); });
     return pdf.output('blob');
   }
+  /** พิมพ์: แปลงแต่ละหน้าเป็นรูป (เหมือน PDF) ใส่ #printRoot แล้วเรียก window.print() */
+  async function printPages(pages) {
+    const canvases = []; for (const h of pages) canvases.push(await capture(h));
+    let root = document.getElementById('printRoot');
+    if (!root) { root = document.createElement('div'); root.id = 'printRoot'; document.body.appendChild(root); }
+    root.innerHTML = '';
+    for (const c of canvases) {
+      const im = new Image(); im.src = c.toDataURL('image/png'); im.alt = '';
+      root.appendChild(im); try { await im.decode(); } catch (e) {}
+    }
+    const done = () => { root.innerHTML = ''; window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 50)));
+    window.print();
+  }
   async function toPNG(html) { const c = await capture(html); return new Promise(r => c.toBlob(r, 'image/png')); }
 
   /** บนมือถือใช้เมนูแชร์ (บันทึกลงไฟล์/ส่ง LINE ได้) บนคอมดาวน์โหลดตรง */
@@ -138,5 +153,5 @@
     return 'downloaded';
   }
 
-  window.Cert = { esc, num, r2, money, dShort, dLong, bahtText, CATS, PRESETS, RATES, FORMS, PAYER, amt, tax, sheetHTML, toPDF, toPNG, deliver };
+  window.Cert = { esc, num, r2, money, dShort, dLong, bahtText, CATS, PRESETS, RATES, FORMS, PAYER, amt, tax, sheetHTML, toPDF, toPNG, printPages, deliver };
 })();

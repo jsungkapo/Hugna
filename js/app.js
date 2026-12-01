@@ -147,6 +147,8 @@
   const imgsFor = c => c ? { sig: img(c.sigFileId), stamp: img(c.stampFileId) } : {};
 
   /* ================= list ================= */
+  // เป็นค่าอะไร: รายละเอียดของรายการในใบ (ไม่ซ้ำ)
+  const certWhat = c => [...new Set((Array.isArray(c.items) ? c.items : []).map(it => String(it.desc || '').trim()).filter(Boolean))].join(' · ');
   const LTYPES = [['', 'ทั้งหมด'], ['wht', '50 ทวิ'], ['expense', 'ใบเบิกเงิน'], ['bill', 'แจ้งหนี้/วางบิล/ใบเสร็จ'], ['poa', 'มอบอำนาจ']];
   function renderList() {
     const q = $('#q').value.trim().toLowerCase(), m = $('#mon').value, T = S.lType;
@@ -155,9 +157,9 @@
     if (T && T !== 'wht') $('#lTags').hidden = true;
     const tagOk = c => { if (!S.lTag) return true; const p = payeeOfCert(c); return !!p && (p.tags || []).includes(S.lTag); };
     const certs = (!T || T === 'wht') ? S.certs.filter(c => c.companyId === S.coId && tagOk(c) && (!m || String(c.issueDate).startsWith(m)) &&
-      (!q || [c.payeeName, c.payeeTaxId, c.no, c.book + '/' + c.no].join(' ').toLowerCase().includes(q))).map(c => ({ k: 'wht', d: c, date: c.issueDate, no: c.book + '/' + c.no })) : [];
+      (!q || [c.payeeName, c.payeeTaxId, c.no, c.book + '/' + c.no, c.memo, certWhat(c)].join(' ').toLowerCase().includes(q))).map(c => ({ k: 'wht', d: c, date: c.issueDate, no: c.book + '/' + c.no })) : [];
     const docs = (T !== 'wht' && !S.lTag) ? S.docs.filter(d => d.companyId === S.coId && (!T || d.type === T) && (!m || String(d.docDate).startsWith(m)) &&
-      (!q || [d.no, d.title, d.createdByName, DM.label(d)].join(' ').toLowerCase().includes(q))).map(d => ({ k: 'doc', d, date: d.docDate, no: d.no })) : [];
+      (!q || [d.no, d.title, d.createdByName, DM.label(d), DM.what(d), d.data && d.data.memo].join(' ').toLowerCase().includes(q))).map(d => ({ k: 'doc', d, date: d.docDate, no: d.no })) : [];
     const rows = certs.concat(docs).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.no).localeCompare(String(a.no)));
     const tt = certs.reduce((s, c) => s + num(c.d.totalTax), 0);
     if (T === 'expense') {
@@ -177,12 +179,14 @@
       <span class="h"><span class="dt-l">50 ทวิ</span><span>${esc(dShort(c.issueDate))} · ${esc(C.FORMS[c.form] || '')}</span></span>
       <span class="h"><b>${esc(c.book)}/${esc(c.no)}</b></span>
       <span class="nm">${esc(c.payeeName)}</span>
+      ${certWhat(c) ? `<span class="what">${esc(certWhat(c))}</span>` : ''}${c.memo ? `<span class="memo">📝 ${esc(c.memo)}</span>` : ''}
       <span class="am"><span>ยอดจ่าย <b>${money(c.totalAmount)}</b></span><span class="t">ภาษี <b>${money(c.totalTax)}</b></span></span>
       <span class="hint">โดย ${esc(c.createdByName || '-')}${filesOf('cert', c.id).length ? ' · 📎 ' + filesOf('cert', c.id).length + ' ไฟล์' : ''}</span></button>`)(r.d)
       : (d => `<button type="button" class="cc" data-doc="${esc(d.id)}">
       <span class="h"><span class="dt-l">${esc(DM.label(d))}</span><span>${esc(dShort(d.docDate))}</span></span>
       <span class="h"><b>${esc(d.no)}</b>${DM.statusBadge(d)}</span>
       <span class="nm">${esc(d.title || '-')}</span>
+      ${DM.what(d) ? `<span class="what">${esc(DM.what(d))}</span>` : ''}${d.data && d.data.memo ? `<span class="memo">📝 ${esc(d.data.memo)}</span>` : ''}
       ${d.type !== 'poa' ? `<span class="am"><span>${d.type === 'expense' ? 'ยอดเบิก' : 'ยอดรวม'}</span><span><b>${money(d.total)}</b></span></span>` : ''}
       <span class="hint">โดย ${esc(d.createdByName || '-')}${filesOf('doc', d.id).length ? ' · 📎 ' + filesOf('doc', d.id).length + ' ไฟล์' : ''}</span></button>`)(r.d)).join('')
       : `<div class="empty">${S.certs.some(c => c.companyId === S.coId) || S.docs.some(d => d.companyId === S.coId) ? 'ไม่พบเอกสารที่ตรงกับตัวกรอง' : 'ยังไม่มีเอกสารของบริษัทนี้ — กด “ออกใบใหม่”'}</div>`;
@@ -202,7 +206,7 @@
     return { id: null, companyId: S.coId, payeeId: null, book: thisBook(), no: '', issueDate: todayISO(), form: 6, seq: '',
       payeeType: 'j', payeeName: '', payeeTaxId: '', payeeBranch: '', payeeAddress: '', payer: 0, payerOther: '',
       items: [{ id: uid(), cat: 'c5', desc: 'ค่าบริการ', date: todayISO(), amount: '', rate: 3 }], _pending: [],
-      funds: { gpf: '', sso: '', pvd: '' }, useSig: true, useStamp: true };
+      funds: { gpf: '', sso: '', pvd: '' }, useSig: true, useStamp: true, memo: '' };
   }
   function nextNo(coId, book) {
     let m = 0; S.certs.forEach(c => { if (c.companyId === coId && String(c.book) === String(book)) m = Math.max(m, parseInt(c.no, 10) || 0); });
@@ -346,6 +350,7 @@
     await ensureImgs(); const blob = await C.toPDF(copiesList().map(sheetFor));
     const r = await C.deliver(blob, fname('pdf')); if (r === 'downloaded') toast('ดาวน์โหลด PDF แล้ว');
   });
+  $('#prt').onclick = () => busy($('#prt'), 'กำลังเตรียม…', async () => { await ensureImgs(); await C.printPages(copiesList().map(sheetFor)); });
   $('#png').onclick = () => busy($('#png'), 'กำลังสร้าง…', async () => {
     await ensureImgs(); const blob = await C.toPNG(sheetFor(copiesList()[0]));
     const r = await C.deliver(blob, fname('png')); if (r === 'downloaded') toast('ดาวน์โหลดรูปแล้ว');
@@ -370,7 +375,7 @@
   function duplicate() {
     const src = D; D = blank();
     Object.assign(D, { companyId: src.companyId || S.coId, payeeId: src.payeeId || null, payeeType: src.payeeType, payeeName: src.payeeName, payeeTaxId: src.payeeTaxId, payeeBranch: src.payeeBranch, payeeAddress: src.payeeAddress,
-      form: src.form, payer: src.payer, payerOther: src.payerOther, funds: clone(src.funds || { gpf: '', sso: '', pvd: '' }), useSig: src.useSig !== false, useStamp: src.useStamp !== false });
+      form: src.form, payer: src.payer, payerOther: src.payerOther, memo: src.memo || '', funds: clone(src.funds || { gpf: '', sso: '', pvd: '' }), useSig: src.useSig !== false, useStamp: src.useStamp !== false });
     D.items = (src.items || []).map(it => Object.assign({}, it, { id: uid(), date: todayISO() }));
     fillForm(); go('edit'); window.scrollTo({ top: 0 });
     toast('คัดลอกแล้ว เป็นใบใหม่ (ยังไม่บันทึก) — แก้ได้แล้วกดบันทึก');

@@ -80,6 +80,11 @@ legend{font-weight:600;font-size:17px;padding:0;margin-bottom:8px}
 .cc .h{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
 .cc .h b{color:var(--ink);font-size:15px}
 .cc .nm{font-weight:600;font-size:16px;line-height:1.35}
+.cc .what{font-size:13.5px;color:var(--mute);line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cc .memo{font-size:13.5px;color:var(--accent);background:var(--tint);border-radius:8px;padding:4px 8px;line-height:1.4;overflow-wrap:anywhere}
+/* พิมพ์: แสดงเฉพาะหน้าเอกสาร (#printRoot) */
+#printRoot{display:none}
+@media print{@page{size:A4;margin:0}html,body{background:#fff!important}body>*:not(#printRoot){display:none!important}#printRoot{display:block}#printRoot img{display:block;width:210mm;height:auto;page-break-after:always;break-after:page}#printRoot img:last-child{page-break-after:auto;break-after:auto}}
 .cc .am{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
 .cc .am b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.cc .am .t b{color:var(--accent)}
 .empty{padding:36px 18px;text-align:center;color:var(--mute);background:var(--panel);border:1px dashed var(--line);border-radius:14px;grid-column:1/-1}

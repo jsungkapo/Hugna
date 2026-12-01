@@ -9,7 +9,7 @@
  * --------------------------------------------------------------
  */
 var HUGNA_BACKEND = true;
-var VERSION = '1.8.0';
+var VERSION = '1.9.0';
 
 var SESSION_DAYS = 30;
 var HASH_ROUNDS = 300;
@@ -20,7 +20,7 @@ var SCHEMA = {
   Companies: ['id', 'name', 'taxId', 'branch', 'address', 'signer', 'signerTitle', 'sigFileId', 'stampFileId', 'active', 'createdAt', 'updatedAt', 'phone', 'bankName', 'bankAccount', 'bankAccountName'],
   Certs:     ['id', 'companyId', 'payeeId', 'book', 'no', 'issueDate', 'form', 'seq', 'payeeType', 'payeeName', 'payeeTaxId', 'payeeBranch',
               'payeeAddress', 'payer', 'payerOther', 'items', 'funds', 'totalAmount', 'totalTax', 'useSig', 'useStamp', 'coSnap',
-              'status', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'],
+              'status', 'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'memo'],
   Payees:    ['id', 'type', 'name', 'taxId', 'branch', 'address', 'tags', 'defItem', 'form', 'active', 'createdBy', 'createdAt', 'updatedAt', 'lastUsed'],
   Tags:      ['id', 'name', 'color', 'createdAt'],
   Docs:      ['id', 'type', 'subtype', 'companyId', 'no', 'docDate', 'status', 'title', 'total', 'data', 'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'deleted'],
@@ -165,7 +165,7 @@ var API = {
         payeeBranch: str_(c.payeeBranch, 60), payeeAddress: str_(c.payeeAddress, 400), payer: num_(c.payer),
         payerOther: str_(c.payerOther, 100), items: items, funds: c.funds || {},
         totalAmount: round2_(totalAmount), totalTax: round2_(totalTax),
-        useSig: c.useSig !== false, useStamp: c.useStamp !== false,
+        useSig: c.useSig !== false, useStamp: c.useStamp !== false, memo: str_(c.memo, 300),
         coSnap: existing && existing.coSnap ? existing.coSnap : snapCompany_(company),
         status: 'active',
         createdBy: existing ? existing.createdBy : user.id,
