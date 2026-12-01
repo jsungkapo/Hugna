@@ -86,7 +86,7 @@ Apps Script Web App  …/exec
 - **Payees**: id, type(j/p), name, taxId, branch, address, tags(JSON tagIds), defItem(JSON {cat,desc,rate}), form, active, createdBy, createdAt, updatedAt, lastUsed
   - ตอนบันทึกใบ backend ผูกใบกับรายชื่อ (payeeId → เลขภาษี+สาขา → ชื่อ) ถ้าไม่เจอจะสร้างรายชื่อใหม่ให้
 - **Tags**: id, name, color (สีจากชุด TAG_COLORS), createdAt
-- **Certs**: id, companyId, payeeId, book, no, issueDate, form(0–6), seq, payeeType(j/p), payeeName, payeeTaxId, payeeBranch, payeeAddress, payer(0–3), payerOther, items(JSON), funds(JSON), totalAmount, totalTax, useSig, useStamp, coSnap(JSON สำเนาข้อมูลบริษัทตอนออกครั้งแรก), status(active/deleted), createdBy, createdByName, createdAt, updatedAt
+- **Certs**: id, companyId, payeeId, book, no, issueDate, form(0–6), seq, payeeType(j/p), payeeName, payeeTaxId, payeeBranch, payeeAddress, payer(0–3), payerOther, items(JSON), funds(JSON), totalAmount, totalTax, useSig, useStamp, coSnap(JSON สำเนาข้อมูลบริษัทตอนออกครั้งแรก), status(active/deleted), createdBy, createdByName, createdAt, updatedAt, memo(หมายเหตุภายใน ไม่พิมพ์)
   - items: `[{id, cat:'c1'|'c2'|'c3'|'c4a'|'c4b'|'c5'|'c6', desc, date, amount, rate, custom?}]`
 - **Docs**: id, type(expense/bill/poa), subtype(qt/iv/bn/re), companyId, no, docDate, status(pending/approved/rejected/paid หรือ active), title, total, data(JSON ทั้งหมดของฟอร์ม), createdBy, createdByName, createdAt, updatedAt, deleted
   - data.issuerSnap / grantorSnap = สำเนาข้อมูลผู้ออก/ผู้มอบ ตอนบันทึก (kind company/person/payee, id, name, taxId, branch, address, signer…)
