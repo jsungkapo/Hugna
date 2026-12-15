@@ -366,7 +366,7 @@ window.DocsModule = function (X) {
     const who = isCo
       ? `${fill(g.name, 220)} เลขทะเบียนนิติบุคคล ${fill(g.taxId, 140)} สำนักงานตั้งอยู่เลขที่ ${fill(g.address, 260)} โดย ${fill(g.signer, 160)} ${esc(g.signerTitle || 'กรรมการผู้มีอำนาจลงนาม')}`
       : `${fill(g.name, 220)} เลขประจำตัวประชาชน ${fill(g.taxId, 140)} อยู่บ้านเลขที่ ${fill(g.address, 260)}`;
-    return `<div class="sheet dsheet poa"><div class="duty">ติดอากรแสตมป์<br><b>${+x.duty === 30 ? 30 : 10} บาท</b></div>
+    return `<div class="sheet dsheet poa"><div class="duty">ติดอากรแสตมป์<br><b>${+x.duty === 30 ? 30 : 10} บาท</b></div><div class="pno">เลขที่ <b>${esc(no)}</b></div>
       <h1 class="ptitle">หนังสือมอบอำนาจ</h1>
       <div class="pmeta"><div>เขียนที่ ${fill(x.place, 200)}</div><div>วันที่ ${fill(dLong(d.docDate), 200)}</div></div>
       <p>โดยหนังสือฉบับนี้ ข้าพเจ้า ${who} ขอมอบอำนาจให้ ${fill(ge.name, 200)} เลขประจำตัวประชาชน ${fill(ge.idNo, 140)} อยู่บ้านเลขที่ ${fill(ge.address, 260)} เป็นผู้มีอำนาจกระทำการแทนข้าพเจ้า ในเรื่อง ${fill(x.matter, 300)}</p>
