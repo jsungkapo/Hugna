@@ -20,7 +20,55 @@ window.DocsModule = function (X) {
   const STATUS = { pending: ['รออนุมัติ', 'st-pend'], approved: ['อนุมัติแล้ว', 'st-ok'], paid: ['จ่ายแล้ว', 'st-paid'], rejected: ['ไม่อนุมัติ', 'st-no'] };
   const MATTERS = ['ติดต่อกรมสรรพากร ยื่นแบบ ชำระภาษี และรับเอกสาร', 'ติดต่อธนาคารเพื่อทำธุรกรรม', 'ยื่นและรับเอกสารแทน', 'ติดต่อกรมพัฒนาธุรกิจการค้า', 'ติดต่อสำนักงานประกันสังคม', 'รับเช็คและเอกสารการเงินแทน'];
   const label = d => d.type === 'bill' ? (SUB[d.subtype] || SUB.iv).th : (TYPES[d.type] || {}).label || d.type;
-  const statusBadge = d => d.type === 'expense' && STATUS[d.status] ? `<span class="badge ${STATUS[d.status][1]}">${STATUS[d.status][0]}</span>` : '';
+  const statusBadge = d => {
+    if (d.type === 'expense') return STATUS[d.status] ? `<span class="badge ${STATUS[d.status][1]}">${STATUS[d.status][0]}</span>` : '';
+    if (d.type !== 'bill' || !d.id) return '';
+    const kids = children(d);
+    if (d.subtype === 'qt') return kids.some(k => k.subtype === 'iv') ? '<span class="badge st-ok">ออกใบแจ้งหนี้แล้ว</span>' : '';
+    if (d.subtype === 'iv' || d.subtype === 'bn') return kids.some(k => k.subtype === 're') ? '<span class="badge st-paid">ชำระแล้ว</span>' : '<span class="badge st-pend">รอชำระ</span>';
+    return '';
+  };
+  /* ---------- เอกสารที่ออกต่อกัน: ใบเสนอราคา → ใบแจ้งหนี้ (→ ใบวางบิล) → ใบเสร็จรับเงิน ----------
+   * data.chain = { qt: {id, no}, iv: {id, no}, bn: {id, no} } = เอกสารต้นทางทั้งหมดของใบนี้ */
+  const NEXT = { qt: ['iv'], iv: ['re', 'bn'], bn: ['re'], re: [] };
+  const NEXT_LABEL = { iv: 'ออกใบแจ้งหนี้จากใบนี้', bn: 'ออกใบวางบิลจากใบนี้', re: 'ออกใบเสร็จรับเงินจากใบนี้' };
+  const REF_LABEL = { qt: 'อ้างอิงใบเสนอราคา', iv: 'อ้างอิงใบแจ้งหนี้', bn: 'อ้างอิงใบวางบิล' };
+  const ORDER = ['qt', 'iv', 'bn', 're'];
+  const chainOf = d => (d && d.data && d.data.chain) || {};
+  const children = d => S.docs.filter(x => x.type === 'bill' && x.id !== d.id && Object.values(chainOf(x)).some(c => c && c.id === d.id));
+  function related(d) {
+    const anc = ['qt', 'iv', 'bn'].filter(k => chainOf(d)[k]).map(k => S.docs.find(x => x.id === chainOf(d)[k].id) || { id: chainOf(d)[k].id, no: chainOf(d)[k].no, subtype: k, missing: true });
+    const desc = [];
+    if (d.id) { const walk = x => children(x).forEach(c => { if (!desc.includes(c)) { desc.push(c); walk(c); } }); walk(d); }
+    return anc.concat(desc).sort((a, b) => ORDER.indexOf(a.subtype) - ORDER.indexOf(b.subtype));
+  }
+  function flowHTML() {
+    if (D2.type !== 'bill') return '';
+    const rel = related(D2), steps = D2.id ? NEXT[D2.subtype] || [] : [];
+    if (!rel.length && !steps.length) return '';
+    const me = { id: D2.id, no: D2.no || 'ใบนี้ (ยังไม่บันทึก)', subtype: D2.subtype, me: true };
+    const all = rel.concat([me]).sort((a, b) => ORDER.indexOf(a.subtype) - ORDER.indexOf(b.subtype));
+    const done = k => children(D2).some(c => c.subtype === k);
+    return `<div class="flow">${all.length > 1 ? `<div class="flowrow">${all.map(r => r.me ? `<span class="chipdoc me">${esc(SUB[r.subtype].th)} <b>${esc(r.no)}</b></span>`
+        : `<button type="button" class="chipdoc" data-opendoc="${esc(r.id)}"${r.missing ? ' disabled' : ''}>${esc((SUB[r.subtype] || {}).th || '')} <b>${esc(r.no)}</b></button>`).join('<span class="arr">→</span>')}</div>` : ''}
+      ${steps.length ? `<div class="row">${steps.map(k => `<button type="button" class="${done(k) || k === 'bn' ? 'ghost' : 'pri'}" data-conv="${k}">➜ ${NEXT_LABEL[k]}${done(k) ? ' (อีกใบ)' : ''}</button>`).join('')}</div>
+      <p class="hint">คัดลอกผู้ออก ลูกค้า รายการ ราคา VAT และหัก ณ ที่จ่ายไปให้ พร้อมเลขอ้างอิงใบนี้</p>` : ''}</div>`;
+  }
+  function convert(target) {
+    const src = D2, kids = children(src).filter(k => k.subtype === target);
+    const go2 = () => {
+      D2 = blank('bill'); D2.subtype = target; D2.companyId = src.companyId || D2.companyId; D2.data = clone(src.data);
+      D2.data.chain = Object.assign({}, chainOf(src), { [src.subtype]: { id: src.id, no: src.no } });
+      D2.data.items = (D2.data.items || []).map(it => Object.assign({}, it, { id: uid() }));
+      if (target === 'iv' || target === 'bn') { const dd = new Date(); dd.setDate(dd.getDate() + 30); D2.data.dueDate = new Date(dd - dd.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+      else D2.data.dueDate = '';
+      if (target === 're') D2.data.payMethod = D2.data.payMethod || 'transfer';
+      render(); go('doc'); window.scrollTo({ top: 0 });
+      toast(`สร้าง${SUB[target].th}จาก ${src.no} แล้ว (ยังไม่บันทึก) — ตรวจแล้วกดบันทึก`);
+    };
+    if (kids.length) ask(`${src.no} มี${SUB[target].th}แล้ว (${kids.map(k => k.no).join(', ')}) ต้องการออกอีกใบไหม?`, 'ออกอีกใบ').then(y => { if (y) go2(); });
+    else go2();
+  }
 
   let D2 = null;
   const getP = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
@@ -49,7 +97,7 @@ window.DocsModule = function (X) {
     const c = co(S.coId);
     if (type === 'expense') Object.assign(d.data, { requester: S.user.name, dept: '', items: [{ id: uid(), date: todayISO(), desc: '', ref: '', amount: '' }], payMethod: 'transfer', bank: '', accountNo: '', accountName: S.user.name, note: '', useSig: true });
     if (type === 'bill') Object.assign(d.data, { issuerRef: c ? 'c:' + c.id : '', issuerSnap: snapOf(c ? 'c:' + c.id : ''), custRef: '', customer: { name: '', taxId: '', branch: '', address: '' },
-      items: [{ id: uid(), desc: '', qty: 1, unit: '', price: '' }], vat: false, whtRate: 0, dueDate: '', validDays: 30, refNo: '', payMethod: 'transfer', note: '', useSig: true, useStamp: true });
+      items: [{ id: uid(), desc: '', detail: '', qty: 1, unit: '', price: '' }], vat: false, whtRate: 0, dueDate: '', validDays: 30, refNo: '', payMethod: 'transfer', note: '', useSig: true, useStamp: true });
     if (type === 'poa') Object.assign(d.data, { grantorRef: c ? 'c:' + c.id : '', grantorSnap: snapOf(c ? 'c:' + c.id : ''), granteeRef: 'custom', grantee: { name: '', idNo: '', address: '' },
       place: c ? c.name : '', matter: '', witness1: '', witness2: '', duty: 10, useSig: true, useStamp: true });
     return d;
@@ -81,6 +129,7 @@ window.DocsModule = function (X) {
     }
     let h = `<div class="dochead"><img class="dicon" src="${TYPES[D2.type].icon}" alt=""><span class="dtype">${esc(label(D2))}</span>${statusBadge(D2)}${D2.id ? `<span class="hint">${esc(D2.no)}</span>` : ''}</div>`;
     if (D2.id) h += `<button type="button" class="btn copybtn" data-dup><svg viewBox="0 0 24 24" class="ico"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg> คัดลอกเป็นใบใหม่ (ใช้ข้อมูลใบนี้)</button>`;
+    h += flowHTML();
     if (ro) h += `<div class="note">${D2.type === 'expense' && D2.createdBy === S.user.id ? 'ใบเบิกนี้อนุมัติแล้ว แก้ไขไม่ได้' : 'ดูอย่างเดียว — เอกสารนี้ออกโดยผู้อื่น'}</div>`;
     if (D2.type === 'expense') {
       if (D2.id && isAdmin()) h += `<div class="stbar"><span>สถานะ:</span>${['approved', 'paid', 'rejected', 'pending'].filter(s => s !== D2.status).map(s => `<button type="button" data-st="${s}" class="${s === 'rejected' ? 'ghost danger' : s === 'pending' ? 'ghost' : 'pri'}">${{ approved: '✓ อนุมัติ', paid: '💸 จ่ายแล้ว', rejected: 'ไม่อนุมัติ', pending: 'กลับเป็นรออนุมัติ' }[s]}</button>`).join('')}</div>`;
@@ -128,14 +177,15 @@ window.DocsModule = function (X) {
     h += `<fieldset><legend>ไฟล์แนบ</legend><div class="stackgap" id="dAtt"></div><label class="btn">📎 แนบไฟล์ (รูปหรือ PDF)<input type="file" accept="image/*,application/pdf" id="dAttIn" hidden></label></fieldset>`;
     const f = $('#df'); f.innerHTML = h;
     if (ro) f.querySelectorAll('input,select,textarea,label.btn').forEach(el => { if (el.tagName === 'LABEL') el.hidden = true; else el.disabled = true; });
-    f.querySelectorAll('button:not([data-st])').forEach(el => { if (ro) el.disabled = true; });
+    f.querySelectorAll('button:not([data-st]):not([data-conv]):not([data-opendoc]):not([data-dup])').forEach(el => { if (ro) el.disabled = true; });
     renderItems(); renderAtt(); actions(); preview();
   }
   function renderItems() {
     const box = $('#dItems'); if (!box) return; const d = D2.data;
     if (D2.type === 'expense') box.innerHTML = d.items.map((it, i) => `<div class="it" data-i="${i}"><div class="it-h"><input data-ik="desc" placeholder="รายการ เช่น ค่าแท็กซี่ไปพบลูกค้า" value="${esc(it.desc)}">${d.items.length > 1 ? `<button type="button" class="x" data-del="${i}" aria-label="ลบรายการ">×</button>` : ''}</div>
       <div class="g3"><label>จำนวนเงิน<input data-ik="amount" inputmode="decimal" placeholder="0.00" value="${esc(it.amount)}"></label><label>วันที่<input type="date" data-ik="date" value="${esc(it.date)}"></label><label>เลขที่ใบเสร็จ<input data-ik="ref" value="${esc(it.ref || '')}"></label></div></div>`).join('');
-    else box.innerHTML = d.items.map((it, i) => `<div class="it" data-i="${i}"><div class="it-h"><input data-ik="desc" placeholder="รายการ / รายละเอียด" value="${esc(it.desc)}">${d.items.length > 1 ? `<button type="button" class="x" data-del="${i}" aria-label="ลบรายการ">×</button>` : ''}</div>
+    else box.innerHTML = d.items.map((it, i) => `<div class="it" data-i="${i}"><div class="it-h"><input data-ik="desc" placeholder="ชื่อสินค้า / กิจกรรม" value="${esc(it.desc)}">${d.items.length > 1 ? `<button type="button" class="x" data-del="${i}" aria-label="ลบรายการ">×</button>` : ''}</div>
+      <textarea data-ik="detail" rows="2" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี) เช่น สเปก/รุ่น/สี, วันเวลาและสถานที่จัดกิจกรรม, สิ่งที่รวมในราคา" aria-label="รายละเอียดรายการ">${esc(it.detail || '')}</textarea>
       <div class="g4"><label>จำนวน<input data-ik="qty" inputmode="decimal" value="${esc(it.qty)}"></label><label>หน่วย<input data-ik="unit" value="${esc(it.unit || '')}" placeholder="งาน"></label><label>ราคา/หน่วย<input data-ik="price" inputmode="decimal" placeholder="0.00" value="${esc(it.price)}"></label><label>จำนวนเงิน<input disabled data-amt value="${money(lineAmt(it))}"></label></div></div>`).join('');
     totals();
   }
@@ -188,8 +238,10 @@ window.DocsModule = function (X) {
     f.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.dup !== undefined) { duplicate(); return; }
+      if (b.dataset.conv) { convert(b.dataset.conv); return; }
+      if (b.dataset.opendoc) { const x = S.docs.find(y => y.id === b.dataset.opendoc); if (x) open(x); return; }
       const d = D2.data;
-      if (b.dataset.add !== undefined) { d.items.push(D2.type === 'expense' ? { id: uid(), date: todayISO(), desc: '', ref: '', amount: '' } : { id: uid(), desc: '', qty: 1, unit: '', price: '' }); renderItems(); preview(); }
+      if (b.dataset.add !== undefined) { d.items.push(D2.type === 'expense' ? { id: uid(), date: todayISO(), desc: '', ref: '', amount: '' } : { id: uid(), desc: '', detail: '', qty: 1, unit: '', price: '' }); renderItems(); preview(); }
       else if (b.dataset.del) { d.items.splice(+b.dataset.del, 1); renderItems(); preview(); }
       else if (b.dataset.sub) { if (D2.subtype !== b.dataset.sub) { D2.subtype = b.dataset.sub; if (!D2.id) D2.no = ''; render(); } }
       else if (b.dataset.pm) { d.payMethod = b.dataset.pm; render(); }
@@ -339,18 +391,19 @@ window.DocsModule = function (X) {
         <div class="dsigs" style="--n:4">${sigBox('ผู้เบิก', x.requester, null, { date: dShort(d.docDate) })}${sigBox('ผู้อนุมัติ', ok ? (c.signer || x.approvedBy) : '', imgsFor(c), { sig: ok && x.useSig !== false, date: ok && x.approvedAt ? dShort(x.approvedAt.slice(0, 10)) : '' })}${sigBox('ผู้จ่ายเงิน', x.paidBy || '', null, { date: x.paidAt ? dShort(x.paidAt.slice(0, 10)) : '' })}${sigBox('ผู้รับเงิน', x.requester, null)}</div></div>`;
     }
     if (d.type === 'bill') {
-      const s = SUB[d.subtype] || SUB.iv, items = (x.items || []).filter(it => it.desc || num(it.price)), b = billSums(x), pad = Math.max(0, 10 - items.length);
+      const s = SUB[d.subtype] || SUB.iv, items = (x.items || []).filter(it => it.desc || num(it.price)), b = billSums(x), pad = Math.max(0, 10 - items.length - Math.ceil(items.reduce((n, it) => n + (it.detail ? String(it.detail).split('\n').length : 0), 0) / 1.6));
       const iss = x.issuerSnap, isCo = iss && iss.kind === 'company', im = isCo ? imgsFor(co(iss.id)) : null, cu = x.customer || {};
       const meta = [['เลขที่', no], ['วันที่', dLong(d.docDate)]];
       if (d.subtype === 'qt') meta.push(['ยืนราคา', (x.validDays || 30) + ' วัน']);
       if ((d.subtype === 'iv' || d.subtype === 'bn') && x.dueDate) meta.push(['ครบกำหนด', dLong(x.dueDate)]);
+      ['qt', 'iv', 'bn'].forEach(k => { if (chainOf(d)[k] && k !== d.subtype) meta.push([REF_LABEL[k], chainOf(d)[k].no]); });
       if (x.refNo) meta.push(['อ้างอิง', x.refNo]);
       return `<div class="sheet dsheet">
         <div class="dh">${issuerBlock(iss)}<div class="dt"><h1>${s.th}</h1><div class="en">${s.en}</div></div></div>
         <div class="dcust"><div><div class="lbl">ลูกค้า</div><b>${esc(cu.name || '')}</b>${cu.address ? `<div>${esc(cu.address)}</div>` : ''}${cu.taxId ? `<div>เลขประจำตัวผู้เสียภาษี ${esc(cu.taxId)}${cu.branch ? ' · ' + esc(cu.branch) : ''}</div>` : ''}</div>
         <div class="dmeta2">${meta.map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div></div>
         <table class="dtbl"><thead><tr><th style="width:44px">ลำดับ</th><th>รายการ</th><th style="width:70px">จำนวน</th><th style="width:64px">หน่วย</th><th style="width:100px">ราคา/หน่วย</th><th style="width:112px">จำนวนเงิน</th></tr></thead>
-        <tbody>${items.map((it, i) => `<tr><td class="c">${i + 1}</td><td>${esc(it.desc)}</td><td class="c">${esc(it.qty === '' ? 1 : it.qty)}</td><td class="c">${esc(it.unit || '')}</td><td class="n">${money(num(it.price))}</td><td class="n">${money(lineAmt(it))}</td></tr>`).join('')}${'<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(pad)}</tbody></table>
+        <tbody>${items.map((it, i) => `<tr><td class="c">${i + 1}</td><td>${esc(it.desc)}${it.detail ? `<div class="idet">${esc(it.detail).replace(/\n/g, '<br>')}</div>` : ''}</td><td class="c">${esc(it.qty === '' ? 1 : it.qty)}</td><td class="c">${esc(it.unit || '')}</td><td class="n">${money(num(it.price))}</td><td class="n">${money(lineAmt(it))}</td></tr>`).join('')}${'<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(pad)}</tbody></table>
         <div class="dtot"><div class="words">(${words(b.total)})</div><table>
           <tr><td>รวมเป็นเงิน</td><td class="n">${money(b.sub)}</td></tr>${x.vat ? `<tr><td>ภาษีมูลค่าเพิ่ม 7%</td><td class="n">${money(b.vat)}</td></tr>` : ''}
           <tr class="grand"><td>จำนวนเงินรวมทั้งสิ้น</td><td class="n">${money(b.total)}</td></tr>
