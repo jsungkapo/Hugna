@@ -80,7 +80,7 @@ window.DocsModule = function (X) {
   function snapOf(ref) {
     if (!ref) return null;
     const [k, id] = ref.split(':');
-    if (k === 'c') { const c = co(id); return c && { kind: 'company', id, name: c.name, taxId: c.taxId, branch: c.branch || 'สำนักงานใหญ่', address: c.address, signer: c.signer, signerTitle: c.signerTitle, phone: c.phone || '', bankName: c.bankName || '', bankAccount: c.bankAccount || '', bankAccountName: c.bankAccountName || '' }; }
+    if (k === 'c') { const c = co(id); return c && { kind: 'company', person: c.type === 'p', id, name: c.name, taxId: c.taxId, branch: c.type === 'p' ? '' : (c.branch || 'สำนักงานใหญ่'), address: c.address, signer: c.signer || (c.type === 'p' ? c.name : ''), signerTitle: c.type === 'p' ? (c.signerTitle || '') : c.signerTitle, phone: c.phone || '', bankName: c.bankName || '', bankAccount: c.bankAccount || '', bankAccountName: c.bankAccountName || '' }; }
     const p = S.payees.find(x => x.id === id);
     return p && { kind: p.type === 'p' ? 'person' : 'payee', id, name: p.name, taxId: p.taxId, branch: p.type === 'p' ? '' : (p.branch || 'สำนักงานใหญ่'), address: p.address };
   }
@@ -99,7 +99,7 @@ window.DocsModule = function (X) {
     if (type === 'bill') Object.assign(d.data, { issuerRef: c ? 'c:' + c.id : '', issuerSnap: snapOf(c ? 'c:' + c.id : ''), custRef: '', customer: { name: '', taxId: '', branch: '', address: '' },
       items: [{ id: uid(), desc: '', detail: '', qty: 1, unit: '', price: '' }], vat: false, whtRate: 0, dueDate: '', validDays: 30, refNo: '', payMethod: 'transfer', note: '', useSig: true, useStamp: true });
     if (type === 'poa') Object.assign(d.data, { grantorRef: c ? 'c:' + c.id : '', grantorSnap: snapOf(c ? 'c:' + c.id : ''), granteeRef: 'custom', grantee: { name: '', idNo: '', address: '' },
-      place: c ? c.name : '', matter: '', witness1: '', witness2: '', duty: 10, useSig: true, useStamp: true });
+      place: c && c.type !== 'p' ? c.name : '', matter: '', witness1: '', witness2: '', duty: 10, useSig: true, useStamp: true });
     return d;
   }
   function newDoc(type) { D2 = blank(type); render(); go('doc'); }
@@ -256,7 +256,7 @@ window.DocsModule = function (X) {
     const d = D2.data, oldName = (co(D2.companyId) || {}).name;
     // ใบแจ้งหนี้/ใบเสร็จ: ถ้าผู้ออกเป็นบริษัท ให้เปลี่ยนตาม · มอบอำนาจ: ถ้าผู้มอบเป็นบริษัท ให้เปลี่ยนตาม
     if (D2.type === 'bill' && (!d.issuerRef || d.issuerRef.startsWith('c:'))) { d.issuerRef = 'c:' + id; d.issuerSnap = snapOf(d.issuerRef); }
-    if (D2.type === 'poa' && (!d.grantorRef || d.grantorRef.startsWith('c:'))) { d.grantorRef = 'c:' + id; d.grantorSnap = snapOf(d.grantorRef); if (!d.place || d.place === oldName) d.place = co(id).name; }
+    if (D2.type === 'poa' && (!d.grantorRef || d.grantorRef.startsWith('c:'))) { d.grantorRef = 'c:' + id; d.grantorSnap = snapOf(d.grantorRef); if (!d.place || d.place === oldName) d.place = co(id).type === 'p' ? '' : co(id).name; }
     if (D2.companyId !== id) { D2.companyId = id; if (!D2.id) D2.no = ''; }
     render();
     if (fromForm) X.syncCompany(id);
@@ -416,7 +416,7 @@ window.DocsModule = function (X) {
     // หนังสือมอบอำนาจ
     const g = x.grantorSnap || {}, ge = x.grantee || {}, isCo = g.kind === 'company', im = isCo ? imgsFor(co(g.id)) : null;
     const fill = (v, w) => `<span class="fill" style="min-width:${w || 120}px">${esc(v || '')}</span>`;
-    const who = isCo
+    const who = isCo && !g.person
       ? `${fill(g.name, 220)} เลขทะเบียนนิติบุคคล ${fill(g.taxId, 140)} สำนักงานตั้งอยู่เลขที่ ${fill(g.address, 260)} โดย ${fill(g.signer, 160)} ${esc(g.signerTitle || 'กรรมการผู้มีอำนาจลงนาม')}`
       : `${fill(g.name, 220)} เลขประจำตัวประชาชน ${fill(g.taxId, 140)} อยู่บ้านเลขที่ ${fill(g.address, 260)}`;
     return `<div class="sheet dsheet poa"><div class="duty">ติดอากรแสตมป์<br><b>${+x.duty === 30 ? 30 : 10} บาท</b></div><div class="pno">เลขที่ <b>${esc(no)}</b></div>

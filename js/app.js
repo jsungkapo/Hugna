@@ -382,12 +382,12 @@
   }
 
   /* ================= companies (admin) ================= */
-  function coBlank() { return { id: null, name: '', taxId: '', branch: '', address: '', phone: '', signer: '', signerTitle: '', bankName: '', bankAccount: '', bankAccountName: '', sig: undefined, stamp: undefined }; }
+  function coBlank() { return { id: null, type: 'j', name: '', taxId: '', branch: '', address: '', phone: '', signer: '', signerTitle: '', bankName: '', bankAccount: '', bankAccountName: '', sig: undefined, stamp: undefined }; }
   function renderCompanies() {
     $('#coCards').innerHTML = S.companies.length ? S.companies.map(c => {
       const n = S.certs.filter(x => x.companyId === c.id).length;
       return `<div class="co${c.id === S.coId ? ' on' : ''}"><h3>${esc(c.name)}</h3>
-      <p>เลขผู้เสียภาษี ${esc(c.taxId || '–')} · ${esc(c.branch || 'สำนักงานใหญ่')} · ${n} ใบ</p>
+      <p>${c.type === 'p' ? 'บุคคลธรรมดา · เลขบัตร ' + esc(c.taxId || '–') : 'เลขผู้เสียภาษี ' + esc(c.taxId || '–') + ' · ' + esc(c.branch || 'สำนักงานใหญ่')} · ${n} ใบ</p>
       ${c.phone || c.bankAccount ? `<p>${c.phone ? '☎ ' + esc(c.phone) : ''}${c.phone && c.bankAccount ? ' · ' : ''}${c.bankAccount ? '🏦 ' + esc(c.bankName || '') + ' ' + esc(c.bankAccount) : ''}</p>` : ''}
       <div class="badges"><span class="badge${c.sigFileId ? ' y' : ''}">${c.sigFileId ? '✓ ' : ''}ลายเซ็น</span><span class="badge${c.stampFileId ? ' y' : ''}">${c.stampFileId ? '✓ ' : ''}ตรายาง</span></div>
       <div class="row">${c.id === S.coId ? '<span class="hint">ใช้งานอยู่</span>' : `<button type="button" data-use="${esc(c.id)}">ใช้บริษัทนี้</button>`}<button type="button" class="ghost" data-edit="${esc(c.id)}">แก้ไข</button><button type="button" class="ghost danger" data-del="${esc(c.id)}">ลบ</button></div></div>`;
@@ -395,8 +395,20 @@
   }
   function coForm() {
     for (const el of $$('#coF [data-c]')) el.value = CD[el.dataset.c] || '';
-    $('#coTitle').textContent = CD.id ? 'แก้ไขบริษัท' : 'เพิ่มบริษัท'; imgPrev();
+    $('#coTitle').textContent = CD.id ? 'แก้ไขผู้หักภาษี' : 'เพิ่มผู้หักภาษี'; imgPrev(); coTypeUI();
   }
+  // ผู้หักภาษีเป็นบุคคลธรรมดาได้: ไม่มีสาขา, ไม่ต้องมีชื่อผู้ลงนาม/ตำแหน่ง (ใช้ชื่อตัวเอง)
+  function coTypeUI() {
+    const p = CD.type === 'p';
+    $$('#coType button').forEach(b => b.classList.toggle('on', b.dataset.v === (p ? 'p' : 'j')));
+    $('#coBranchL').hidden = p; $('#coBranchL').previousElementSibling.style.gridColumn = p ? '1/-1' : '';
+    $('#coNameL').textContent = p ? 'ชื่อ-นามสกุล (ผู้หักภาษี)' : 'ชื่อบริษัท / ผู้หักภาษี';
+    $('#coTaxL').textContent = p ? 'เลขประจำตัวประชาชน (13 หลัก)' : 'เลขประจำตัวผู้เสียภาษี';
+    $('#coF [data-c=name]').placeholder = p ? 'เช่น นายสมชาย ใจดี' : 'บริษัท ของฉัน จำกัด';
+    $('#coF [data-c=signer]').placeholder = p ? 'เว้นว่างได้ (ใช้ชื่อด้านบน)' : '';
+    $('#coF [data-c=signerTitle]').placeholder = p ? 'เว้นว่างได้' : 'กรรมการผู้จัดการ';
+  }
+  $('#coType').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; CD.type = b.dataset.v; if (CD.type === 'p') { CD.branch = ''; $('#coF [data-c=branch]').value = ''; } coTypeUI(); });
   function curImg(k) { if (CD[k] !== undefined) return CD[k]; const c = CD.id && co(CD.id); return c ? img(c[k + 'FileId']) : null; }
   function imgPrev() {
     const s = curImg('sig'), t = curImg('stamp');

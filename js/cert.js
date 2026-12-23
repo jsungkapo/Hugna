@@ -75,7 +75,7 @@
   <div class="s-box"><div class="s-lbl">ผู้มีหน้าที่หักภาษี ณ ที่จ่าย :</div>
    <div class="s-row"><span>ชื่อ</span><u class="grow blue">${esc(c.name)}</u><span>เลขประจำตัวผู้เสียภาษีอากร</span>${tin(c.taxId)}</div>
    <div class="s-hint">(ให้ระบุว่าเป็น บุคคล นิติบุคคล บริษัท สมาคม หรือคณะบุคคล)</div>
-   <div class="s-row"><span>ที่อยู่</span><u class="grow blue">${esc(c.address)}</u><span>สาขา</span><u class="blue">${esc(c.branch || 'สำนักงานใหญ่')}</u></div></div>
+   <div class="s-row"><span>ที่อยู่</span><u class="grow blue">${esc(c.address)}</u><span>สาขา</span><u class="blue">${esc(c.type === 'p' ? '-' : (c.branch || 'สำนักงานใหญ่'))}</u></div></div>
   <div class="s-box"><div class="s-lbl">ผู้ถูกหักภาษี ณ ที่จ่าย :</div>
    <div class="s-row"><span>ชื่อ</span><u class="grow blue">${esc(d.payeeName)}</u><span>เลขประจำตัวผู้เสียภาษีอากร</span>${tin(d.payeeTaxId)}</div>
    <div class="s-hint">(ให้ระบุว่าเป็น บุคคล นิติบุคคล บริษัท สมาคม หรือคณะบุคคล)</div>
@@ -91,7 +91,7 @@
    <div class="s-sign">ขอรับรองว่าข้อความและตัวเลขดังกล่าวข้างต้นถูกต้องตรงกับความจริงทุกประการ
     <div class="s-sigarea">${sig}${stamp}</div>
     <div>ลงชื่อ <u style="min-width:230px"></u> ผู้จ่ายเงิน</div>
-    <div class="blue">( ${esc(c.signer || '')} )${c.signerTitle ? ' ' + esc(c.signerTitle) : ''}</div>
+    <div class="blue">( ${esc(c.signer || (c.type === 'p' ? c.name : ''))} )${c.signerTitle ? ' ' + esc(c.signerTitle) : ''}</div>
     <div><u class="blue" style="min-width:180px">${esc(dLong(d.issueDate))}</u></div>
     <div style="font-size:11.5px">(วัน เดือน ปี ที่ออกหนังสือรับรองฯ)</div></div></div>
   <div class="s-note">หมายเหตุ เลขประจำตัวผู้เสียภาษีอากร (13 หลัก) หมายถึง 1. กรณีบุคคลธรรมดาไทย ให้ใช้เลขประจำตัวประชาชนของกรมการปกครอง 2. กรณีนิติบุคคล ให้ใช้เลขทะเบียนนิติบุคคลของกรมพัฒนาธุรกิจการค้า 3. กรณีอื่น ๆ นอกเหนือจาก 1. และ 2. ให้ใช้เลขประจำตัวผู้เสียภาษีอากร (13 หลัก) ของกรมสรรพากร</div>

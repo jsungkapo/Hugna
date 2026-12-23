@@ -9,7 +9,7 @@
  * --------------------------------------------------------------
  */
 var HUGNA_BACKEND = true;
-var VERSION = '1.11.0';
+var VERSION = '1.12.0';
 
 var SESSION_DAYS = 30;
 var HASH_ROUNDS = 300;
@@ -17,7 +17,7 @@ var HASH_ROUNDS = 300;
 var SCHEMA = {
   Users:     ['id', 'username', 'name', 'role', 'passHash', 'salt', 'active', 'createdAt', 'lastLogin', 'favs'],
   Sessions:  ['token', 'userId', 'expires', 'createdAt'],
-  Companies: ['id', 'name', 'taxId', 'branch', 'address', 'signer', 'signerTitle', 'sigFileId', 'stampFileId', 'active', 'createdAt', 'updatedAt', 'phone', 'bankName', 'bankAccount', 'bankAccountName'],
+  Companies: ['id', 'name', 'taxId', 'branch', 'address', 'signer', 'signerTitle', 'sigFileId', 'stampFileId', 'active', 'createdAt', 'updatedAt', 'phone', 'bankName', 'bankAccount', 'bankAccountName', 'type'],
   Certs:     ['id', 'companyId', 'payeeId', 'book', 'no', 'issueDate', 'form', 'seq', 'payeeType', 'payeeName', 'payeeTaxId', 'payeeBranch',
               'payeeAddress', 'payer', 'payerOther', 'items', 'funds', 'totalAmount', 'totalTax', 'useSig', 'useStamp', 'coSnap',
               'status', 'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'memo'],
@@ -197,7 +197,8 @@ var API = {
       var existing = c.id ? rows_('Companies').filter(function (x) { return x.id === c.id; })[0] : null;
       var rec = {
         id: existing ? existing.id : Utilities.getUuid(),
-        name: str_(c.name, 200), taxId: digits_(c.taxId), branch: str_(c.branch, 60), address: str_(c.address, 400),
+        type: c.type === 'p' ? 'p' : 'j',  // p = บุคคลธรรมดา (ไม่มีสาขา)
+        name: str_(c.name, 200), taxId: digits_(c.taxId), branch: c.type === 'p' ? '' : str_(c.branch, 60), address: str_(c.address, 400),
         signer: str_(c.signer, 120), signerTitle: str_(c.signerTitle, 120),
         phone: str_(c.phone, 60), bankName: str_(c.bankName, 80), bankAccount: str_(c.bankAccount, 40), bankAccountName: str_(c.bankAccountName, 160),
         sigFileId: existing ? existing.sigFileId : '', stampFileId: existing ? existing.stampFileId : '',
@@ -799,10 +800,10 @@ function nextNo_(all, companyId, book) {
   return ('000' + (max + 1)).slice(-Math.max(4, String(max + 1).length));
 }
 function snapCompany_(c) {
-  return { name: c.name, taxId: String(c.taxId), branch: c.branch, address: c.address, signer: c.signer, signerTitle: c.signerTitle };
+  return { type: c.type === 'p' ? 'p' : 'j', name: c.name, taxId: String(c.taxId), branch: c.branch, address: c.address, signer: c.signer, signerTitle: c.signerTitle };
 }
 function cleanCompany_(c) {
-  return { id: c.id, name: c.name, taxId: String(c.taxId || ''), branch: c.branch, address: c.address, signer: c.signer,
+  return { id: c.id, type: c.type === 'p' ? 'p' : 'j', name: c.name, taxId: String(c.taxId || ''), branch: c.branch, address: c.address, signer: c.signer,
            signerTitle: c.signerTitle, sigFileId: c.sigFileId || '', stampFileId: c.stampFileId || '', updatedAt: c.updatedAt,
            phone: String(c.phone || ''), bankName: c.bankName || '', bankAccount: String(c.bankAccount || ''), bankAccountName: c.bankAccountName || '' };
 }
